@@ -1,32 +1,69 @@
 import { useState } from 'react'
 import './App.css'
-
+import Call from './Call'
 function App() {
   const [roomCode, setRoomCode] = useState('')
-const [joinCode, setJoinCode] = useState('')
-const [notice, setNotice] = useState('')
-
+  const [joinCode, setJoinCode] = useState(
+  new URLSearchParams(window.location.search).get('room') || ''
+)
+  const [notice, setNotice] = useState('')
+  const [activeRoom, setActiveRoom] = useState(
+  () =>
+    new URLSearchParams(window.location.search)
+      .get('room')
+      ?.trim()
+      .toUpperCase() || ''
+)
 function createRoom() {
-  const code = Math.random()
-    .toString(36)
-    .substring(2, 8)
+  const code = crypto.randomUUID()
+    .replace(/-/g, '')
+    .substring(0, 8)
     .toUpperCase()
 
   setRoomCode(code)
-  setNotice('Room created in preview mode.')
+  setNotice('Room created. Share the link with your brother.')
+}
+async function shareRoom() {
+  const link =
+    `${window.location.origin}${window.location.pathname}?room=${roomCode}`
+
+  try {
+    await navigator.clipboard.writeText(link)
+    setNotice('Room link copied! Send it to your brother.')
+  } catch {
+    setNotice(`Copy this link: ${link}`)
+  }
 }
 
 function joinRoom(event) {
   event.preventDefault()
 
-  if (!joinCode.trim()) {
+  const code = joinCode.trim().toUpperCase()
+
+  if (!code) {
     setNotice('Please enter a room code.')
     return
   }
 
-  setNotice('Live room joining will be connected soon.')
+  setActiveRoom(code)
 }
-
+if (activeRoom) {
+  return (
+    <Call
+      roomId={activeRoom}
+      onLeave={() => {
+        setActiveRoom('')
+        setRoomCode('')
+        setJoinCode('')
+        window.history.replaceState(
+          {},
+          '',
+          window.location.pathname
+        )
+      }}
+    />
+  )
+}
   return (
     <div className="app">
       <header className="navbar">
@@ -77,6 +114,20 @@ function joinRoom(event) {
               <div className="room-code">
                 <span>Your room code</span>
                 <strong>{roomCode}</strong>
+                <button
+  type="button"
+  className="join-button"
+  onClick={shareRoom}
+>
+  Copy room link
+</button>
+<button
+  type="button"
+  className="join-button"
+  onClick={() => setActiveRoom(roomCode)}
+>
+  Open room
+</button>
               </div>
             )}
           </div>
@@ -108,7 +159,7 @@ function joinRoom(event) {
         </section>
       </main>
     </div>
-  )
+  ) 
 }
 
 export default App
